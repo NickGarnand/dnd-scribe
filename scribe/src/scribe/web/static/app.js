@@ -224,6 +224,7 @@ async function loadSessionDetail(id) {
     if (!s.busy && s.state !== "recording") {
       actions.push(h("button", { class: "btn", onclick: () => reprocess(id, false) }, "↻ Process again"));
       if (s.files.includes("recap.md")) actions.push(h("button", { class: "btn", onclick: () => reprocess(id, true) }, "✎ Rewrite recap"));
+      actions.push(h("button", { class: "btn danger", onclick: () => confirmDelete(s, name) }, "🗑 Delete"));
     }
     $("#detail-actions").replaceChildren(...actions);
 
@@ -255,6 +256,30 @@ async function reprocess(id, redoRecap) {
   } catch (e) {
     showError(e);
   }
+}
+
+function confirmDelete(s, campaignName) {
+  const dlg = $("#delete-dialog");
+  $("#delete-what").textContent = `${campaignName} · Session ${s.session_number ?? "?"}${s.title ? ": " + s.title : ""} (${niceDate(s.started_at)})`;
+  // Only offer the Drive option when this session was actually copied to Drive.
+  const inDrive = Boolean(s.status.outputs?.drive || s.status.outputs?.drive_folder);
+  $("#delete-drive-row").classList.toggle("hidden", !inDrive);
+  $("#delete-drive").checked = false; // keeping the Drive copy is the safe default
+  dlg.returnValue = "";
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== "delete") return;
+    const drive = inDrive && $("#delete-drive").checked;
+    try {
+      await api("DELETE", `/api/sessions/${encodeURIComponent(s.id)}?include_drive=${drive}`);
+      toast(drive ? "Session deleted here and moved to Drive's Trash." : "Session deleted.", null, true);
+      openSessionId = null;
+      history.replaceState(null, "", "#sessions");
+      loadSessions();
+    } catch (e) {
+      showError(e);
+    }
+  };
+  dlg.showModal();
 }
 
 $("#btn-back").addEventListener("click", () => {
