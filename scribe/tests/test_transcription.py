@@ -10,7 +10,7 @@ from scribe.pipeline import process_session
 from scribe.sessions import SessionStore, Stage
 from scribe.transcript import Line, merge_lines
 from scribe.transcription.parakeet import words_from_tokens
-from tests.helpers import DM, SAM, FakeEngine, make_campaign, make_session, write_ogg
+from tests.helpers import DM, SAM, FakeEngine, FakeLLM, make_campaign, make_session, write_ogg
 
 
 def test_load_audio_decodes_ogg_opus_to_16k_mono(tmp_path):
@@ -50,7 +50,9 @@ def test_full_transcription_labels_speakers(settings):
     make_campaign(settings)
     make_session(settings)
     engine = FakeEngine()
-    transcript = process_session("s1", settings=settings, engine_factory=lambda s: engine)
+    transcript = process_session(
+        "s1", settings=settings, engine_factory=lambda s: engine, llm_factory=FakeLLM
+    )
 
     assert [ln.speaker for ln in transcript.lines] == ["DM", "Ireena", "DM"]
     assert transcript.lines[0].start == pytest.approx(1.1, abs=0.05)
@@ -73,12 +75,19 @@ def test_resume_after_interruption(settings):
     settings.checkpoint_every = 2
 
     with pytest.raises(KeyboardInterrupt):
-        process_session("s1", settings=settings, engine_factory=lambda s: FakeEngine(fail_after=4))
+        process_session(
+            "s1",
+            settings=settings,
+            engine_factory=lambda s: FakeEngine(fail_after=4),
+            llm_factory=FakeLLM,
+        )
     manifest = json.loads((settings.sessions_dir / "s1" / "transcribe_manifest.json").read_text())
     assert len(manifest["results"]) == 4
 
     engine = FakeEngine()
-    transcript = process_session("s1", settings=settings, engine_factory=lambda s: engine)
+    transcript = process_session(
+        "s1", settings=settings, engine_factory=lambda s: engine, llm_factory=FakeLLM
+    )
     assert engine.clips_seen == 3  # only the remaining clips
     assert len(transcript.lines) >= 1
 
@@ -86,14 +95,16 @@ def test_resume_after_interruption(settings):
     def no_engine(_):
         raise AssertionError("engine should not be loaded")
 
-    process_session("s1", settings=settings, engine_factory=no_engine)
+    process_session("s1", settings=settings, engine_factory=no_engine, llm_factory=FakeLLM)
 
 
 def test_corrupt_clip_is_skipped(settings):
     make_campaign(settings)
     root = make_session(settings)
     (root / "audio" / SAM / "0000009000.ogg").write_bytes(b"garbage")
-    transcript = process_session("s1", settings=settings, engine_factory=lambda s: FakeEngine())
+    transcript = process_session(
+        "s1", settings=settings, engine_factory=lambda s: FakeEngine(), llm_factory=FakeLLM
+    )
     assert len(transcript.lines) == 3
 
 
@@ -103,7 +114,9 @@ def test_empty_session_fails_with_explanation(settings):
     for f in (root / "audio").rglob("*.ogg"):
         f.unlink()
     with pytest.raises(ScribeError) as err:
-        process_session("s1", settings=settings, engine_factory=lambda s: FakeEngine())
+        process_session(
+            "s1", settings=settings, engine_factory=lambda s: FakeEngine(), llm_factory=FakeLLM
+        )
     assert "no recorded audio" in err.value.problem
     status = SessionStore(settings.sessions_dir).get("s1").load_status()
     assert status.stage == Stage.FAILED and status.error["fix"]
@@ -111,5 +124,7 @@ def test_empty_session_fails_with_explanation(settings):
 
 def test_missing_campaign_falls_back_to_discord_names(settings):
     make_session(settings)
-    transcript = process_session("s1", settings=settings, engine_factory=lambda s: FakeEngine())
+    transcript = process_session(
+        "s1", settings=settings, engine_factory=lambda s: FakeEngine(), llm_factory=FakeLLM
+    )
     assert {ln.speaker for ln in transcript.lines} == {"nick", "sammy"}

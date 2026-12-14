@@ -22,6 +22,8 @@ from scribe.campaigns import Campaign, CampaignStore
 from scribe.config import Settings, get_settings
 from scribe.errors import ConfigError, ScribeError, TranscriptionError
 from scribe.jsonio import read_json, write_json_atomic
+from scribe.recap.llm import ClaudeLLM
+from scribe.recap.recap import LLMFactory, write_recap
 from scribe.sessions import Session, SessionInfo, SessionStore, Stage
 from scribe.transcript import Line, Transcript, build_attendees, merge_lines
 from scribe.transcription import EngineResult, TranscriptionEngine, create_engine
@@ -248,6 +250,7 @@ def process_session(
     *,
     settings: Settings | None = None,
     engine_factory: EngineFactory = create_engine,
+    llm_factory: LLMFactory | None = None,
     force_recap: bool = False,
 ) -> Transcript:
     """Run every stage for one session. Safe to call again after a failure."""
@@ -270,6 +273,16 @@ def process_session(
             transcript = transcribe_session(session, info, campaign, settings, engine_factory)
             transcript.save(session.root)
             log.info("Transcript saved: %d lines", len(transcript.lines))
+
+            session.set_status(Stage.RECAPPING, 0.0, "Preparing the recap")
+            write_recap(
+                session,
+                transcript,
+                campaign,
+                settings,
+                force=force_recap,
+                llm_factory=llm_factory or ClaudeLLM,
+            )
 
             session.set_status(Stage.DONE, 1.0, "Finished")
             return transcript
