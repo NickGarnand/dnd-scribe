@@ -1,0 +1,32 @@
+# --- Secrets: never commit these -------------------------------------------
+.env
+*.env.local
+config/google/*.json
+!config/google/README.md
+credentials*.json
+token*.json
+
+# --- Runtime data (recordings, transcripts, recaps) -------------------------
+data/*
+!data/.gitkeep
+
+# --- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# --- Node --------------------------------------------------------------------
+node_modules/
+recorder/dist/
+*.tsbuildinfo
+
+# --- Editors / OS ------------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
