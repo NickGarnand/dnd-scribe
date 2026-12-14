@@ -1,5 +1,5 @@
 """ClaudeLLM against a mocked HTTP API: checks the exact request we send and that
-streamed structured output is parsed, without calling the real API."""
+the streamed JSON answer is validated, without calling the real API."""
 
 from __future__ import annotations
 
@@ -103,7 +103,12 @@ def test_request_shape_and_parsing(settings):
     assert body["stream"] is True
     assert body["thinking"] == {"type": "adaptive"}
     assert body["output_config"]["effort"] == "high"
-    assert body["output_config"]["format"]["type"] == "json_schema"
+    # No API structured outputs: the recap schema is too big for its grammar compiler.
+    assert "format" not in body["output_config"]
+    assert "output_format" not in body
+    prompt = body["messages"][0]["content"]
+    assert prompt.startswith("hello")
+    assert '"play_by_play"' in prompt and "JSON Schema" in prompt
     assert body["fallbacks"] == "default"
     assert body["system"][0]["cache_control"] == {"type": "ephemeral"}
     assert "server-side-fallback-2026-07-01" in seen["beta"]
@@ -138,3 +143,53 @@ def test_truncated_answer_is_explained(settings):
         make_llm(settings, handler).structured(system="s", prompt="p", schema=Recap)
     assert "cut off" in err.value.problem
     assert "RECAP_CHUNK_CHARS" in err.value.fix
+
+
+def sse_response(text: str, stop_reason: str = "end_turn") -> httpx.Response:
+    return httpx.Response(
+        200, content=stream_body(text, stop_reason), headers={"content-type": "text/event-stream"}
+    )
+
+
+def test_code_fences_and_chatter_are_tolerated(settings):
+    recap = sample_recap()
+    text = "Here is the recap:\n```json\n" + recap.model_dump_json() + "\n```"
+    llm = make_llm(settings, lambda request: sse_response(text))
+    assert llm.structured(system="s", prompt="p", schema=Recap) == recap
+
+
+def test_invalid_answer_is_retried_with_the_errors(settings):
+    recap = sample_recap()
+    prompts = []
+
+    def handler(request):
+        prompts.append(json.loads(request.content)["messages"][0]["content"])
+        if len(prompts) == 1:
+            return sse_response('{"title": "Only a title"}')
+        return sse_response(recap.model_dump_json())
+
+    out = make_llm(settings, handler).structured(system="s", prompt="p", schema=Recap)
+    assert out == recap
+    assert len(prompts) == 2
+    assert "did not match the schema" in prompts[1]
+    assert "tldr: Field required" in prompts[1]
+
+
+def test_gives_up_after_one_retry(settings):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return sse_response("I can't do JSON today.")
+
+    with pytest.raises(RecapError) as err:
+        make_llm(settings, handler).structured(system="s", prompt="p", schema=Recap)
+    assert len(calls) == 2
+    assert "even after a retry" in err.value.problem
+
+
+def test_schema_prompt_is_deterministic():
+    from scribe.recap.llm import schema_prompt
+
+    # Byte-identical across calls, so the prompt prefix stays cacheable.
+    assert schema_prompt(Recap) == schema_prompt(Recap)

@@ -99,6 +99,22 @@ class DriveUploader:
         body = {"name": name, "mimeType": FOLDER_MIME, **({"parents": [parent]} if parent else {})}
         return self.service.files().create(body=body, fields="id").execute()["id"]
 
+    def trash(self, folder_id: str) -> None:
+        """Move a session folder Scribe created to Drive's Trash (restorable for 30 days)."""
+        from googleapiclient.errors import HttpError
+
+        try:
+            self.service.files().update(fileId=folder_id, body={"trashed": True}).execute()
+        except HttpError as exc:
+            status = getattr(exc.resp, "status", "?")
+            if status == 404:
+                return  # already deleted in Drive: nothing to do
+            raise StorageError(
+                f"Google Drive refused to delete the session folder (HTTP {status}).",
+                "Nothing was deleted. Run 'scribe drive-login' again, or untick "
+                "'Also delete from Google Drive' and delete it in Drive yourself.",
+            ) from exc
+
     def upload(self, files: list[PublishFile]) -> str:
         from googleapiclient.errors import HttpError
         from googleapiclient.http import MediaFileUpload

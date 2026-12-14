@@ -26,8 +26,10 @@ from scribe.doctor import run_checks
 from scribe.errors import ConfigError, ScribeError
 from scribe.jsonio import read_json
 from scribe.logging_setup import setup_logging
+from scribe.pipeline import session_lock
 from scribe.recap.memory import CampaignMemory
-from scribe.sessions import SessionStore
+from scribe.sessions import RecordingState, SessionStore
+from scribe.storage.delete import delete_session
 from scribe.worker import Worker
 
 log = logging.getLogger(__name__)
@@ -246,6 +248,34 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         sessions.get(session_id)  # 404-style friendly error if missing
         queued = worker.enqueue(session_id, redo_recap=redo_recap)
         return {"queued": queued}
+
+    @app.delete("/api/sessions/{session_id}")
+    def delete(session_id: str, include_drive: bool = False):
+        """Delete a session's audio, transcript and recap (and optionally the Drive copy)."""
+        session = sessions.get(session_id)
+        info = session.load_info()
+        if info.state == RecordingState.RECORDING:
+            # A crashed recorder can leave a session marked "recording", so ask the
+            # recorder whether it is really still live before refusing.
+            try:
+                live = recorder.call("GET", "/status").get("recordings", [])
+            except ScribeError:
+                live = []  # recorder not running, so nothing can be writing here
+            if any(r.get("id") == session_id for r in live):
+                raise ScribeError(
+                    "This session is still recording.",
+                    "Stop the recording first, then delete it.",
+                )
+        if worker.is_busy(session_id):
+            raise ScribeError(
+                "This session is being processed right now.",
+                "Wait for processing to finish, then delete it.",
+            )
+        # The processing lock also stops a CLI 'scribe process' run racing the delete.
+        with session_lock(session):
+            removed = delete_session(session, settings, include_drive=include_drive)
+        log.info("Deleted session %s (%s)", session_id, ", ".join(removed))
+        return {"deleted": session_id, "removed": removed}
 
     @app.post("/api/sessions/{session_id}/recorded", dependencies=[Depends(internal_auth)])
     def recorded(session_id: str):

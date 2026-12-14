@@ -19,6 +19,28 @@
 
   <div id="toast" class="toast hidden" role="alert"></div>
 
+  <!-- Delete confirmation. A real dialog (not window.confirm) so it can explain
+       exactly what is deleted and offer the Drive checkbox. -->
+  <dialog id="delete-dialog" class="dialog">
+    <form method="dialog">
+      <h2>Delete this session?</h2>
+      <p id="delete-what"></p>
+      <ul class="hint">
+        <li>Deleted: the audio recordings, transcript and recap on this PC.</li>
+        <li>Kept: the campaign memory (NPCs, places, quests, timeline).</li>
+      </ul>
+      <label id="delete-drive-row" class="check hidden">
+        <input type="checkbox" id="delete-drive" />
+        Also delete it from Google Drive (it goes to Drive's Trash, restorable for 30 days)
+      </label>
+      <p class="hint warn">This can't be undone on this PC.</p>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" autofocus>Cancel</button>
+        <button class="btn danger" value="delete" id="delete-confirm">🗑 Delete session</button>
+      </div>
+    </form>
+  </dialog>
+
   <main>
     <!-- RECORD ---------------------------------------------------------------->
     <section id="view-record" class="view">

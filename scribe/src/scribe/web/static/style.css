@@ -115,3 +115,14 @@ table.players input { margin: 0; }
   .live-timer { font-size: 40px; }
   main { padding: 14px; }
 }
+
+/* Delete confirmation dialog */
+.dialog { background: var(--panel); color: var(--text); border: 2px solid var(--red); border-radius: var(--radius);
+  padding: 24px 28px; max-width: 520px; }
+.dialog::backdrop { background: rgba(0,0,0,.6); }
+.dialog h2 { margin-top: 0; }
+.dialog .check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; cursor: pointer; }
+.dialog .warn { color: var(--amber); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
+.btn.danger { background: var(--red); color: white; border-color: var(--red); }
+.btn.danger:hover { filter: brightness(1.1); }
