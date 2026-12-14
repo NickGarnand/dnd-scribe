@@ -42,7 +42,11 @@ directml = ["onnxruntime-directml>=1.20"]
 scribe = "scribe.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]

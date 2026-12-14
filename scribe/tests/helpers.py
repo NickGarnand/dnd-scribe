@@ -85,3 +85,88 @@ class FakeEngine:
                 )
             )
         return out
+
+
+# --- fake Claude ---------------------------------------------------------------
+from scribe.recap.models import (  # noqa: E402
+    Beat,
+    ChunkNotes,
+    DmNotes,
+    KeyMoments,
+    MemoryNpc,
+    MemoryPlace,
+    MemoryQuest,
+    MemoryUpdates,
+    Named,
+    Npc,
+    OpenThread,
+    PlayerNote,
+    Quote,
+    Recap,
+    Scene,
+)
+
+
+def sample_notes(n: int = 1) -> ChunkNotes:
+    return ChunkNotes(
+        events=[Beat(time="00:00:01", characters=["DM"], summary=f"Part {n} began.")],
+        combat=[],
+        decisions=[f"Decision {n}"],
+        loot_and_xp=[],
+        npcs=[Named(name="Ismark", description="Burgomaster's son")],
+        places=[],
+        open_threads=[],
+        quotes=[],
+        table_notes=[],
+        name_corrections=[],
+    )
+
+
+def sample_recap(title: str = "Into the Mists") -> Recap:
+    return Recap(
+        title=title,
+        tldr="The party entered Barovia.",
+        play_by_play=[
+            Scene(
+                title="Arrival",
+                start="00:00:01",
+                beats=[Beat(time="00:00:01", characters=["Ireena"], summary="Mist rolled in.")],
+            )
+        ],
+        key_moments=KeyMoments(
+            combat=["Wolves ambushed the party"], decisions=[], loot_and_xp=["50 gp"]
+        ),
+        npcs_met=[Npc(name="Ismark", description="Burgomaster's son", disposition="friendly")],
+        places_visited=[Named(name="Village of Barovia", description="Gloomy village")],
+        open_threads=[OpenThread(thread="Escort Ireena to Vallaki", kind="quest", priority="high")],
+        takeaways=["Strahd is watching."],
+        dm_notes=DmNotes(
+            pacing="Slow start, strong finish.",
+            player_engagement=[PlayerNote(character="Ireena", note="Great roleplay.")],
+            unresolved_rulings=["Can you dash while grappled?"],
+            prep_ideas=["Prepare the Vallaki gate guards."],
+        ),
+        memorable_quotes=[
+            Quote(speaker="Ireena", text="I'm not going in first.", time="00:00:02", context="Fear")
+        ],
+        memory_updates=MemoryUpdates(
+            npcs=[MemoryNpc(name="Ismark", description="Son of the burgomaster", status="ally")],
+            places=[MemoryPlace(name="Village of Barovia", description="Gloomy village")],
+            quests=[
+                MemoryQuest(name="Escort Ireena", status="active", summary="Take her to Vallaki")
+            ],
+            timeline_entry="The party arrived in Barovia and met Ismark.",
+        ),
+    )
+
+
+class FakeLLM:
+    def __init__(self, settings=None, recap: Recap | None = None):
+        self.calls: list[tuple[str, str]] = []  # (schema name, prompt)
+        self.recap = recap or sample_recap()
+
+    def structured(self, *, system, prompt, schema, effort="medium"):
+        self.calls.append((schema.__name__, prompt))
+        if schema is ChunkNotes:
+            return sample_notes(len(self.calls))
+        return self.recap
