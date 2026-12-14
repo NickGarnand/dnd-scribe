@@ -169,9 +169,13 @@ def render_markdown(recap: Recap, transcript: Transcript) -> str:
         "- **At the table:**",
     ]
     for a in t.attendees:
-        out.append(
-            f"  - {a.player} → **DM**" if a.role == "dm" else f"  - {a.player} → **{a.label}**"
-        )
+        # 4-space indent: nested lists render the same in GitHub, Obsidian and Python-Markdown.
+        if a.role == "dm":
+            out.append(f"    - {a.player} → **DM**")
+        elif a.role == "guest":
+            out.append(f"    - {a.player} (guest, not in the campaign file)")
+        else:
+            out.append(f"    - {a.player} → **{a.label}**")
     out += ["", f"> {recap.tldr}", ""]
 
     # 2. Play-by-play

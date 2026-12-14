@@ -68,6 +68,11 @@ export function startControlApi(config: Config, manager: RecordingManager): Serv
             id: g.id,
             name: g.name,
             voiceChannels: g.channels.cache.filter((c) => c.isVoiceBased()).map((c) => ({ id: c.id, name: c.name })),
+            // People currently in voice (known without the privileged members intent),
+            // so the campaign editor can add players with one click.
+            voiceMembers: g.voiceStates.cache
+              .filter((v) => v.channelId && v.member && !v.member.user.bot)
+              .map((v) => ({ id: v.id, name: v.member!.displayName })),
           })),
         });
       }

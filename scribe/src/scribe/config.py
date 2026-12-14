@@ -84,6 +84,12 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
+    @field_validator("drive_folder_path", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        # "DRIVE_FOLDER_PATH=" in .env means "not set", not "the current folder".
+        return None if isinstance(value, str) and not value.strip() else value
+
     @field_validator("data_dir", "campaigns_dir", mode="after")
     @classmethod
     def _absolute(cls, value: Path) -> Path:

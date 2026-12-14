@@ -55,6 +55,7 @@ def test_short_session_single_call_and_all_sections(settings):
         assert heading in md
     assert "Curse of Strahd, Session 1: Into the Mists" in md
     assert "Sam → **Ireena**" in md and "Nick → **DM**" in md
+    assert "Visitor (guest" in md
 
 
 def test_long_session_is_hierarchical_and_resumes(settings):

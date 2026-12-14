@@ -27,6 +27,7 @@ dependencies = [
     # Google Drive (API mode)
     "google-api-python-client>=2.150",
     "google-auth-oauthlib>=1.2",
+    "markdown>=3.7",
 ]
 
 [project.optional-dependencies]

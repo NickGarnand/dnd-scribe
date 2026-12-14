@@ -25,6 +25,7 @@ from scribe.jsonio import read_json, write_json_atomic
 from scribe.recap.llm import ClaudeLLM
 from scribe.recap.recap import LLMFactory, write_recap
 from scribe.sessions import Session, SessionInfo, SessionStore, Stage
+from scribe.storage import publish_session
 from scribe.transcript import Line, Transcript, build_attendees, merge_lines
 from scribe.transcription import EngineResult, TranscriptionEngine, create_engine
 
@@ -283,6 +284,11 @@ def process_session(
                 force=force_recap,
                 llm_factory=llm_factory or ClaudeLLM,
             )
+
+            session.set_status(Stage.UPLOADING, 0.5, "Saving to your library and Google Drive")
+            outputs = publish_session(session, transcript, settings)
+            for key, value in outputs.items():
+                session.add_output(key, value)
 
             session.set_status(Stage.DONE, 1.0, "Finished")
             return transcript

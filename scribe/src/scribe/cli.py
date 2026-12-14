@@ -4,6 +4,8 @@ Commands:
   doctor              Check the setup and explain anything that's missing.
   campaigns           List configured campaigns.
   process <session>   Transcribe (and recap) one session; resumes if interrupted.
+  serve               Start the web UI (and the processing worker).
+  drive-login         Sign in to Google Drive (only for DRIVE_MODE=api).
 """
 
 from __future__ import annotations
@@ -57,6 +59,31 @@ def _cmd_process(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_drive_login(args: argparse.Namespace) -> int:
+    from scribe.storage.drive_api import login
+
+    path = login(get_settings(), port=args.port, open_browser=not args.no_browser)
+    print(f"Signed in to Google Drive. Token saved to {path} (keep it private).")
+    return 0
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    settings = get_settings()
+    host = args.host or settings.web_host
+    port = args.port or settings.web_port
+    print(f"Scribe is running. Open http://localhost:{port} in your browser.")
+    uvicorn.run(
+        "scribe.web.app:create_app",
+        factory=True,
+        host=host,
+        port=port,
+        log_level="warning",  # our own logging covers requests that matter
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="scribe", description="DND Session Scribe")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -69,6 +96,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("session_id")
     p.add_argument("--redo-recap", action="store_true", help="rewrite the recap even if one exists")
     p.set_defaults(func=_cmd_process)
+
+    s = sub.add_parser("serve", help="start the web UI and the processing worker")
+    s.add_argument("--host")
+    s.add_argument("--port", type=int)
+    s.set_defaults(func=_cmd_serve)
+
+    d = sub.add_parser("drive-login", help="sign in to Google Drive (DRIVE_MODE=api)")
+    d.add_argument("--port", type=int, default=8090)
+    d.add_argument("--no-browser", action="store_true", help="print the sign-in link instead")
+    d.set_defaults(func=_cmd_drive_login)
 
     args = parser.parse_args(argv)
     try:

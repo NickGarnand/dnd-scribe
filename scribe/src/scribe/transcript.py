@@ -63,7 +63,9 @@ class Transcript(BaseModel):
         title = f"{self.campaign_name}: Session {self.session_number or '?'} transcript"
         date = self.started_at.astimezone().strftime("%A, %B %d, %Y")
         people = ", ".join(
-            f"{a.player} (DM)" if a.role == "dm" else f"{a.player} → {a.label}"
+            f"{a.player} (DM)"
+            if a.role == "dm"
+            else (f"{a.player} (guest)" if a.role == "guest" else f"{a.player} → {a.label}")
             for a in self.attendees
         )
         out = [

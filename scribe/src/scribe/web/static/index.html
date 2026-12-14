@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DND Session Scribe</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">📜 Session Scribe</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="record" role="tab">🎙️ Record</button>
+      <button class="tab" data-view="sessions" role="tab">📚 Sessions</button>
+      <button class="tab" data-view="campaigns" role="tab">🗺️ Campaigns</button>
+      <button class="tab" data-view="setup" role="tab">⚙️ Setup <span id="setup-badge" class="badge hidden">!</span></button>
+    </nav>
+  </header>
+
+  <div id="toast" class="toast hidden" role="alert"></div>
+
+  <main>
+    <!-- RECORD ---------------------------------------------------------------->
+    <section id="view-record" class="view">
+      <div id="record-idle">
+        <h2>Which campaign are you playing?</h2>
+        <div id="campaign-cards" class="cards"></div>
+        <p class="hint">Players need to opt in once: they click <b>Record me</b> in Discord or type <code>/scribe optin</code>.
+          You can also start and stop with <code>/scribe start</code> and <code>/scribe stop</code> in Discord.</p>
+      </div>
+      <div id="record-live" class="hidden">
+        <div class="live-panel">
+          <div class="rec-dot"></div>
+          <div>
+            <div class="live-title" id="live-title"></div>
+            <div class="live-timer" id="live-timer">00:00:00</div>
+            <div class="muted" id="live-channel"></div>
+          </div>
+        </div>
+        <div class="people">
+          <div><h3>Recording</h3><ul id="live-recording" class="chips"></ul></div>
+          <div><h3>Not recording</h3><ul id="live-skipped" class="chips muted-chips"></ul></div>
+        </div>
+        <button id="btn-stop" class="big-btn stop">⏹ Stop recording</button>
+      </div>
+    </section>
+
+    <!-- SESSIONS -------------------------------------------------------------->
+    <section id="view-sessions" class="view hidden">
+      <div id="session-list"></div>
+      <div id="session-detail" class="hidden">
+        <button class="link-btn" id="btn-back">← All sessions</button>
+        <div class="detail-head">
+          <div>
+            <h2 id="detail-title"></h2>
+            <div class="muted" id="detail-sub"></div>
+          </div>
+          <div class="detail-actions" id="detail-actions"></div>
+        </div>
+        <div id="detail-status"></div>
+        <div class="subtabs">
+          <button class="subtab active" data-doc="recap">Recap</button>
+          <button class="subtab" data-doc="transcript">Transcript</button>
+        </div>
+        <article id="detail-doc" class="doc"></article>
+      </div>
+    </section>
+
+    <!-- CAMPAIGNS ------------------------------------------------------------->
+    <section id="view-campaigns" class="view hidden">
+      <div class="row-between">
+        <h2>Campaigns</h2>
+        <button class="btn primary" id="btn-new-campaign">＋ New campaign</button>
+      </div>
+      <div id="campaign-list" class="cards"></div>
+
+      <form id="campaign-form" class="panel hidden" autocomplete="off">
+        <h3 id="campaign-form-title">New campaign</h3>
+        <label>Campaign name <input name="name" required placeholder="Curse of Strahd" /></label>
+        <div class="grid2">
+          <label>Discord server
+            <select name="guild_id"><option value="">Choose…</option></select>
+          </label>
+          <label>Default voice channel (optional)
+            <select name="voice_channel_id"><option value="">The one the DM is in</option></select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>Dungeon Master</legend>
+          <div class="grid2">
+            <label>Name <input name="dm_name" placeholder="Nick" /></label>
+            <label>Discord ID <input name="dm_id" inputmode="numeric" placeholder="Right-click yourself → Copy User ID" /></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Players</legend>
+          <table class="players">
+            <thead><tr><th>Player</th><th>Character</th><th>Discord ID</th><th></th></tr></thead>
+            <tbody id="players-body"></tbody>
+          </table>
+          <div class="row">
+            <button type="button" class="btn" id="btn-add-player">＋ Add player</button>
+            <span class="hint" id="voice-helper"></span>
+          </div>
+        </fieldset>
+        <label>Names the speech recognizer might get wrong (comma separated)
+          <input name="vocabulary" placeholder="Strahd, Barovia, Vallaki, Ireena" />
+        </label>
+        <div class="grid2">
+          <label>Never record these Discord IDs (comma separated)
+            <input name="excluded" placeholder="e.g. a spectator or streamer" />
+          </label>
+          <label>Language
+            <input name="language" value="en" maxlength="5" />
+          </label>
+        </div>
+        <p class="hint">How to get a Discord ID: Discord → Settings → Advanced → turn on <b>Developer Mode</b>,
+          then right-click a person → <b>Copy User ID</b>.</p>
+        <div class="row">
+          <button class="btn primary" type="submit">Save campaign</button>
+          <button class="btn" type="button" id="btn-cancel-campaign">Cancel</button>
+        </div>
+      </form>
+      <div id="campaign-memory" class="panel hidden"></div>
+    </section>
+
+    <!-- SETUP ----------------------------------------------------------------->
+    <section id="view-setup" class="view hidden">
+      <h2>Setup check</h2>
+      <p class="muted">Everything Scribe needs, and how to fix anything that's missing. Settings live in the <code>.env</code> file;
+        restart Scribe after changing it.</p>
+      <ul id="checks" class="checks"></ul>
+      <div class="panel about">
+        <h3>About</h3>
+        <p>Audio is recorded and transcribed on this computer. Only the transcript text is sent to Anthropic's
+          Claude API to write the recap. Nobody is recorded unless they opt in.</p>
+        <p>Speech recognition: NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0) via onnx-asr. Recaps: Claude by Anthropic.</p>
+        <p class="muted" id="version"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
