@@ -139,6 +139,10 @@ transcript, and buttons to download or open the Drive folder.
 
 - **↻ Process again** picks up where a failed run stopped (nothing is redone twice).
 - **✎ Rewrite recap** asks Claude again, for example after you fix character names.
+- **🗑 Delete** removes the session's audio, transcript and recap from your PC after
+  you confirm. The Google Drive copy is kept unless you tick "Also delete it from
+  Google Drive" (it then goes to Drive's Trash for 30 days). The campaign memory is
+  kept either way.
 
 ### Where files go
 
