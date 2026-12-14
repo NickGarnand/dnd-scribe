@@ -74,3 +74,10 @@ def test_example_campaign_is_valid():
 def test_path_traversal_rejected(tmp_path):
     with pytest.raises(ConfigError):
         CampaignStore(tmp_path).get("../secrets")
+
+
+def test_blank_drive_folder_is_none(monkeypatch):
+    from scribe.config import Settings
+
+    monkeypatch.setenv("DRIVE_FOLDER_PATH", "")
+    assert Settings(_env_file=None).drive_folder_path is None

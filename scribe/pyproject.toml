@@ -27,6 +27,7 @@ dependencies = [
     # Google Drive (API mode)
     "google-api-python-client>=2.150",
     "google-auth-oauthlib>=1.2",
+    "markdown>=3.7",
 ]
 
 [project.optional-dependencies]
@@ -42,7 +43,11 @@ directml = ["onnxruntime-directml>=1.20"]
 scribe = "scribe.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest>=8",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]
