@@ -3,6 +3,7 @@
 Commands:
   doctor              Check the setup and explain anything that's missing.
   campaigns           List configured campaigns.
+  process <session>   Transcribe (and recap) one session; resumes if interrupted.
 """
 
 from __future__ import annotations
@@ -48,6 +49,14 @@ def _cmd_campaigns(_: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_process(args: argparse.Namespace) -> int:
+    from scribe.pipeline import process_session
+
+    transcript = process_session(args.session_id, force_recap=args.redo_recap)
+    print(f"Done: {len(transcript.lines)} lines. Files are in data/sessions/{args.session_id}/")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="scribe", description="DND Session Scribe")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -55,6 +64,11 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("doctor", help="check the setup").set_defaults(func=_cmd_doctor)
     sub.add_parser("campaigns", help="list campaigns").set_defaults(func=_cmd_campaigns)
+
+    p = sub.add_parser("process", help="transcribe (and recap) a recorded session")
+    p.add_argument("session_id")
+    p.add_argument("--redo-recap", action="store_true", help="rewrite the recap even if one exists")
+    p.set_defaults(func=_cmd_process)
 
     args = parser.parse_args(argv)
     try:

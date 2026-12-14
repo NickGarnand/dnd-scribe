@@ -63,8 +63,10 @@ class SessionInfo(BaseModel):
     participants: dict[str, Participant] = Field(default_factory=dict)
     # Users in the channel who were NOT recorded, with the reason (privacy audit trail).
     skipped: dict[str, str] = Field(default_factory=dict)
+    started_by: str | None = None
+    # True when the recorder crashed or lost the voice connection mid-session.
+    interrupted: bool = False
     session_number: int | None = None
-    title: str | None = None
 
 
 class SessionStatus(BaseModel):
