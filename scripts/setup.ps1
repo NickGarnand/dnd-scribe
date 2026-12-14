@@ -9,6 +9,16 @@ function Bold($t) { Write-Host $t -ForegroundColor White }
 function Ok($t)   { Write-Host "  [OK] $t" -ForegroundColor Green }
 function Info($t) { Write-Host "  $t" }
 function Fail($t) { Write-Host "  [X] $t" -ForegroundColor Red; Read-Host "Press Enter to close"; exit 1 }
+# Any unexpected error would otherwise close the window before the user can read it.
+trap { Fail "Setup stopped unexpectedly: $($_.Exception.Message)" }
+
+# Run a native command with stderr tolerated. Under "Stop", Windows PowerShell 5.1
+# turns any redirected stderr line into a fatal error, even when the exit code is fine
+# (for example "docker info" when Docker Desktop is installed but not running).
+function Invoke-Native([scriptblock]$Command) {
+  $prev = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+  try { & $Command } finally { $ErrorActionPreference = $prev }
+}
 
 function Get-EnvValue($key) {
   if (-not (Test-Path $EnvFile)) { return "" }
@@ -73,20 +83,21 @@ $runMode = Get-EnvValue "RUN_MODE"
 if (-not $runMode) {
   $runMode = "native"
   if (Get-Command docker -ErrorAction SilentlyContinue) {
-    docker info *> $null
+    Invoke-Native { docker info *> $null }
     if ($LASTEXITCODE -eq 0) { $runMode = "docker" }
+    else { Info "Docker is installed but not running, so Scribe will run directly on this PC instead." }
   }
   Set-EnvValue "RUN_MODE" $runMode
 }
 
 if ($runMode -eq "docker") {
   Info "Docker found: building and starting both services (the first build takes a few minutes)..."
-  docker compose up -d --build
+  Invoke-Native { docker compose up -d --build }
   if ($LASTEXITCODE -ne 0) { Fail "Docker couldn't start Scribe. Make sure Docker Desktop is running, then run Setup again." }
 } else {
   if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Info "Installing uv (Python manager, from astral.sh)..."
-    powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
+    Invoke-Native { powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex" }
     $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
     if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { Fail "Couldn't install uv. Check your internet connection." }
   }
@@ -95,7 +106,7 @@ if ($runMode -eq "docker") {
   if (Get-Command node -ErrorAction SilentlyContinue) { $nodeOk = ([int]((node -v).TrimStart("v").Split(".")[0]) -ge 22) }
   if (-not $nodeOk) {
     Info "Installing Node.js LTS with winget..."
-    winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements
+    Invoke-Native { winget install --id OpenJS.NodeJS.LTS -e --accept-source-agreements --accept-package-agreements }
     $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
     if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail "Please install Node.js LTS from https://nodejs.org, then run Setup again." }
   }
@@ -113,16 +124,16 @@ if ($runMode -eq "docker") {
     $yn = Read-Host "  Found '$gpu'. Use it to speed up transcription (CUDA)? [Y/n]"
     if ($yn -ne "n") { $extras += @("--extra", "gpu") }
   }
-  Push-Location scribe; uv sync --no-dev @extras; $code = $LASTEXITCODE; Pop-Location
+  Push-Location scribe; Invoke-Native { uv sync --no-dev @extras }; $code = $LASTEXITCODE; Pop-Location
   if ($code -ne 0) { Fail "Installing the Python part failed. See the error above." }
-  Push-Location recorder; npm ci --no-audit --no-fund; if ($LASTEXITCODE -eq 0) { npm run build }; $code = $LASTEXITCODE; Pop-Location
+  Push-Location recorder; Invoke-Native { npm ci --no-audit --no-fund; if ($LASTEXITCODE -eq 0) { npm run build } }; $code = $LASTEXITCODE; Pop-Location
   if ($code -ne 0) { Fail "Installing the Discord bot failed. See the error above." }
   Ok "Installed"
 }
 Write-Host ""
 
 Bold "5. Checking the setup"
-if ($runMode -eq "docker") { docker compose exec -T scribe scribe doctor } else { Push-Location scribe; uv run --no-dev scribe doctor; Pop-Location }
+if ($runMode -eq "docker") { Invoke-Native { docker compose exec -T scribe scribe doctor } } else { Push-Location scribe; Invoke-Native { uv run --no-dev scribe doctor }; Pop-Location }
 Write-Host ""
 
 $clientId = Get-EnvValue "DISCORD_CLIENT_ID"

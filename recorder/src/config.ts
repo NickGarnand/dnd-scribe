@@ -9,6 +9,7 @@ import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import { z } from "zod";
+import { normalizeLogLevel } from "./logger.js";
 
 /** Repo root: recorder/src (or recorder/dist) -> recorder -> repo. */
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -39,7 +40,10 @@ const schema = z.object({
   INTERNAL_API_TOKEN: z.string().optional(),
   /** End a speaking burst after this much silence. 1 s keeps sentences together. */
   SILENCE_END_MS: z.coerce.number().int().min(200).max(10000).default(1000),
-  LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error"]).default("info"),
+  LOG_LEVEL: z.preprocess(
+    (v) => normalizeLogLevel(typeof v === "string" ? v : undefined),
+    z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
+  ),
 });
 
 export type Config = z.infer<typeof schema> & { dataDir: string; campaignsDir: string };
