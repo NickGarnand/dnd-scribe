@@ -1,0 +1,36 @@
+# Example campaign. Copy this file to config/campaigns/<your-campaign>.yaml,
+# or (easier) create a campaign in the web UI at http://localhost:8000.
+#
+# How to find Discord IDs: in Discord open Settings > Advanced and turn on
+# Developer Mode. Then right-click a server, channel or person and choose "Copy ID".
+# Keep IDs in quotes: they are too long to be stored safely as plain numbers.
+
+name: Curse of Strahd
+
+discord:
+  guild_id: "123456789012345678"        # the Discord server
+  voice_channel_id: "234567890123456789"  # optional: default voice channel
+  text_channel_id: ""                   # optional: where start/stop notices go
+
+dm:
+  discord_id: "111111111111111111"
+  name: Nick                            # shown as "DM" in transcripts
+
+players:
+  - discord_id: "222222222222222222"
+    name: Sam
+    character: Ireena Kolyana
+  - discord_id: "333333333333333333"
+    name: Alex
+    character: Ezmerelda d'Avenir
+
+# Discord IDs that must never be recorded, even if they opt in
+# (for example a spectator, a streamer bot or a music bot).
+excluded: []
+
+# Names the speech recognizer might mishear. Claude uses these to fix spellings
+# in the recap, and the Whisper engine also uses them while transcribing.
+vocabulary: [Strahd, Barovia, Vallaki, Ravenloft, Madam Eva]
+
+# Spoken language (ISO code). Parakeet detects it automatically; Whisper uses it.
+language: en
