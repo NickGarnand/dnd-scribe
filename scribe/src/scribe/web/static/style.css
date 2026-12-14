@@ -126,3 +126,9 @@ table.players input { margin: 0; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 18px; }
 .btn.danger { background: var(--red); color: white; border-color: var(--red); }
 .btn.danger:hover { filter: brightness(1.1); }
+
+/* Delete button on each session card */
+.session-side { display: flex; align-items: center; gap: 12px; flex: none; }
+.icon-btn { background: transparent; border: 1px solid transparent; border-radius: 10px; font-size: 18px;
+  padding: 6px 9px; cursor: pointer; opacity: .55; color: var(--text); }
+.icon-btn:hover, .icon-btn:focus-visible { opacity: 1; border-color: var(--red); background: rgba(229,72,77,.12); }

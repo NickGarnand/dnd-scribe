@@ -141,8 +141,9 @@ transcript, and buttons to download or open the Drive folder.
 - **✎ Rewrite recap** asks Claude again, for example after you fix character names.
 - **🗑 Delete** removes the session's audio, transcript and recap from your PC after
   you confirm. The Google Drive copy is kept unless you tick "Also delete it from
-  Google Drive" (it then goes to Drive's Trash for 30 days). The campaign memory is
-  kept either way.
+  Google Drive" (it then goes to Drive's Trash for 30 days). Its timeline entry, and
+  anything only that session added, is removed from the campaign memory. Deleting
+  the latest session frees its number, so the next recording reuses it.
 
 ### Where files go
 

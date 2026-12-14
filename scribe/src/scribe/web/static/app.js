@@ -196,9 +196,19 @@ async function loadSessions() {
                 h("div", { class: "t" }, `${names[s.campaign] || s.campaign} · Session ${s.session_number ?? "?"}${s.title ? ": " + s.title : ""}`),
                 h("div", { class: "muted" }, niceDate(s.started_at) + " · " + Object.values(s.participants).join(", ")),
                 s.tldr ? h("div", { class: "hint" }, s.tldr) : null),
-              h("div", {}, statusPill(s),
-                ["transcribing", "recapping", "uploading"].includes(s.status.stage)
-                  ? h("div", { class: "progress" }, h("div", { style: `width:${Math.round(s.status.progress * 100)}%` }))
+              h("div", { class: "session-side" },
+                h("div", {}, statusPill(s),
+                  ["transcribing", "recapping", "uploading"].includes(s.status.stage)
+                    ? h("div", { class: "progress" }, h("div", { style: `width:${Math.round(s.status.progress * 100)}%` }))
+                    : null),
+                // Same rules as the detail page: no delete while recording or processing.
+                !s.busy && s.state !== "recording"
+                  ? h("button", {
+                      class: "icon-btn",
+                      title: "Delete this session",
+                      "aria-label": "Delete this session",
+                      onclick: (e) => { e.stopPropagation(); confirmDelete(s, names[s.campaign] || s.campaign); },
+                    }, "🗑")
                   : null)),
           )
         : [h("p", { class: "muted" }, "No sessions yet. Record one from the Record tab or with /scribe start in Discord.")]),

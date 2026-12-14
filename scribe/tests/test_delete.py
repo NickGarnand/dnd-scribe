@@ -1,4 +1,5 @@
-"""Deleting a session: local files go, Drive only on request, memory stays, and
+"""Deleting a session: local files go, Drive only on request, memory forgets it,
+session numbers are freed, and
 nothing outside the expected folders is ever touched."""
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ def processed(settings, tmp_path, drive: bool = True) -> Session:
     return session
 
 
-def test_delete_keeps_drive_and_memory_by_default(settings, tmp_path):
+def test_delete_keeps_drive_by_default(settings, tmp_path):
     session = processed(settings, tmp_path)
     outputs = session.load_status().outputs
     memory = list(settings.memory_dir.glob("*"))
@@ -40,7 +41,7 @@ def test_delete_keeps_drive_and_memory_by_default(settings, tmp_path):
     assert not Path(outputs["library"]).exists()
     assert Path(outputs["drive_folder"]).exists()  # Drive copy kept unless asked
     assert "drive" not in removed
-    assert all(p.exists() for p in memory)  # campaign memory is kept
+    assert all(p.exists() for p in memory)  # the memory files stay (minus this session)
 
 
 def test_delete_can_include_drive_folder(settings, tmp_path):
@@ -82,3 +83,66 @@ def test_cannot_delete_while_processing(settings, tmp_path):
     res = TestClient(app).delete("/api/sessions/s1")
     assert res.status_code == 400 and "being processed" in res.json()["problem"]
     assert (settings.sessions_dir / "s1").exists()
+
+
+def test_memory_forgets_only_what_the_session_added(settings):
+    from scribe.recap.memory import CampaignMemory, Entry, TimelineEntry
+
+    m = CampaignMemory(campaign="c")
+    m.npcs = {
+        "ismark": Entry(name="Ismark", description="", first_session=1, last_session=2),
+        "test npc": Entry(name="Test NPC", description="", first_session=2, last_session=2),
+    }
+    m.timeline = [
+        TimelineEntry(session=1, date="d", title="One", summary=""),
+        TimelineEntry(session=2, date="d", title="Two", summary=""),
+    ]
+    assert m.forget_session(2)
+    assert list(m.npcs) == ["ismark"]  # also seen in session 1: kept
+    assert [t.session for t in m.timeline] == [1]
+    assert not m.forget_session(2)  # nothing left to forget
+
+
+def test_delete_removes_the_session_from_memory(settings, tmp_path):
+    from scribe.recap.memory import CampaignMemory
+
+    session = processed(settings, tmp_path, drive=False)
+    info = session.load_info()
+    assert info.session_number == 1
+    before = CampaignMemory.load(settings.memory_dir, info.campaign)
+    assert any(t.session == 1 for t in before.timeline)
+    delete_session(session, settings)
+    after = CampaignMemory.load(settings.memory_dir, info.campaign)
+    assert not any(t.session == 1 for t in after.timeline)
+
+
+def _numbered(settings, sid: str, hour: int, number: int | None):
+    from datetime import UTC, datetime
+
+    session = Session(make_session(settings, sid=sid))
+    info = session.load_info()
+    info.started_at = datetime(2026, 12, 14, hour, 0, tzinfo=UTC)
+    info.session_number = number
+    session.save_info(info)
+    return session
+
+
+def test_session_numbers_after_delete(settings):
+    from datetime import UTC, datetime
+
+    from scribe.sessions import SessionStore
+
+    store = SessionStore(settings.sessions_dir)
+    later = datetime(2026, 12, 15, tzinfo=UTC)
+    _numbered(settings, "a", 10, 1)
+    b = _numbered(settings, "b", 11, 2)
+    c = _numbered(settings, "c", 12, 3)
+    assert store.next_session_number("curse-of-strahd", later) == 4
+
+    delete_session(c, settings)  # deleting the latest frees its number
+    assert store.next_session_number("curse-of-strahd", later) == 3
+
+    # Deleting an older one never makes two sessions share a number.
+    _numbered(settings, "c", 12, 3)
+    delete_session(b, settings)
+    assert store.next_session_number("curse-of-strahd", later) == 4
