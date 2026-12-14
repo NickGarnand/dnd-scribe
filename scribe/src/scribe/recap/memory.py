@@ -87,6 +87,20 @@ class CampaignMemory(BaseModel):
         )
         self.timeline.sort(key=lambda t: t.session)
 
+    def forget_session(self, session: int) -> bool:
+        """Undo what a deleted session added: its timeline entry, and NPCs, places
+        and quests that appeared *only* in that session. Entries other sessions also
+        touched are kept, since their text can't be un-merged. Returns True if
+        anything changed."""
+        before = (len(self.timeline), len(self.npcs), len(self.places), len(self.quests))
+        self.timeline = [t for t in self.timeline if t.session != session]
+        for table in (self.npcs, self.places, self.quests):
+            for key in [
+                k for k, e in table.items() if e.first_session == e.last_session == session
+            ]:
+                del table[key]
+        return before != (len(self.timeline), len(self.npcs), len(self.places), len(self.quests))
+
     @staticmethod
     def _upsert(
         table: dict[str, Entry],

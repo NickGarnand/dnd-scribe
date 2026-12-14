@@ -196,7 +196,13 @@ class SessionStore:
         return result
 
     def next_session_number(self, campaign: str, before: datetime) -> int:
-        """Session numbers count recordings of the same campaign, oldest first."""
+        """The next number for a campaign: one more than the highest earlier session.
+
+        Using the highest number (not a count) means deleting the latest session
+        frees its number for the next one, while deleting an older session never
+        makes two sessions share a number. Earlier sessions not numbered yet (still
+        waiting to be processed) still count, so they keep their place in line.
+        """
         earlier = [
             info
             for _, info in self.list()
@@ -204,4 +210,5 @@ class SessionStore:
             and info.started_at < before
             and info.state != RecordingState.FAILED
         ]
-        return len(earlier) + 1
+        highest = max((info.session_number or 0 for info in earlier), default=0)
+        return max(highest, len(earlier)) + 1

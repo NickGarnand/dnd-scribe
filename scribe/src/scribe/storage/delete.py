@@ -8,9 +8,11 @@ What is removed:
   to its Trash; in ``api`` mode the folder is moved to Drive's Trash. Either way
   they can be restored from Drive's Trash for 30 days.
 
-What is kept: the campaign memory. It's the campaign's running history, built from
-many sessions, and other sessions' recaps already depend on it. The memory file is
-plain Markdown/JSON if the DM wants to edit something out.
+Campaign memory: the session's timeline entry is removed, and so are NPCs, places
+and quests that appeared only in that session. Anything other sessions also
+mention is kept. This matters because session numbers are reused: deleting the
+latest session frees its number (see ``SessionStore.next_session_number``), so a
+stale "Session 3" timeline entry must not linger for the next Session 3.
 
 Every path is checked to be inside the folder it should be in before anything is
 deleted, so a damaged status file can never point the delete somewhere else.
@@ -25,6 +27,7 @@ from pathlib import Path
 
 from scribe.config import DriveMode, Settings
 from scribe.errors import StorageError
+from scribe.recap.memory import CampaignMemory
 from scribe.sessions import Session
 
 log = logging.getLogger(__name__)
@@ -83,6 +86,13 @@ def delete_session(session: Session, settings: Settings, include_drive: bool = F
         Path(outputs["library"]), library_root, "library copy"
     ):
         removed["library"] = outputs["library"]
+
+    info = session.load_info()
+    if info.session_number:
+        memory = CampaignMemory.load(settings.memory_dir, info.campaign)
+        if memory.forget_session(info.session_number):
+            memory.save(settings.memory_dir)
+            removed["memory"] = f"session {info.session_number}"
 
     if not _remove_tree(session.root, settings.sessions_dir, "session"):
         raise StorageError(
